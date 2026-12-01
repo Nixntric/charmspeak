@@ -17,7 +17,7 @@ custom IBus input method.
 - Say **"new line"** / **"new paragraph"** for line breaks; say punctuation
   ("comma", "question mark") to insert it.
 - **Styles** (click 🎙 in the top bar → *Dictation style*): Normal,
-  Iambic pentameter 🪶, or Shakespeare 🎭. Just for fun.
+  Iambic pentameter 🪶, Shakespeare 🎭, or Pirate 🏴‍☠️. Just for fun.
 - If no text field is focused, the text is copied to the clipboard instead and
   a notification tells you.
 

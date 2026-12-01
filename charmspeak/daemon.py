@@ -246,7 +246,7 @@ def _chat(cfg, system, raw, temperature, seed=0):
 
 
 def restyle(cfg, raw, mode):
-    """Rewrite the transcript as verse / Shakespearean English."""
+    """Rewrite the transcript in the chosen style (verse, Shakespearean, pirate)."""
     system = styles.PROMPTS[mode]
     if cfg["vocabulary"]:
         system += "\n- Spell these terms exactly: " + ", ".join(cfg["vocabulary"])
@@ -263,7 +263,8 @@ def restyle(cfg, raw, mode):
         scored.sort(reverse=True)
         log("meter scores:", [round(s, 2) for s, _ in scored])
         return scored[0][1] if scored else ""
-    return _chat(cfg, system, raw, 0.7)
+    out = _chat(cfg, system, raw, 0.7)
+    return styles.tame_pirate(out) if mode == "pirate" else out
 
 
 class GpuWaker:

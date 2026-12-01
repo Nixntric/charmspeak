@@ -44,7 +44,7 @@ def style_props():
     """The style menu shown under the 🎙 input source in the top bar.
 
     GNOME shows a property keyed "InputMode" as the indicator's symbol, so the
-    top-bar icon changes with the style (🎙 / 🪶 / 🎭).
+    top-bar icon changes with the style (🎙 / 🪶 / 🎭 / 🏴‍☠️).
     """
     mode = styles.load_mode()
     label, symbol, _ = styles.MODES[mode]
