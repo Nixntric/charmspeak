@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component>
+  <name>org.freedesktop.IBus.Dictate</name>
+  <description>Dictate voice typing engine</description>
+  <exec>@APP@/ibus-engine.sh --ibus</exec>
+  <version>0.1</version>
+  <author>Dictate</author>
+  <license>MIT</license>
+  <textdomain>dictate</textdomain>
+  <engines>
+    <engine>
+      <name>dictate</name>
+      <longname>English (US) + Dictate</longname>
+      <description>US keyboard with local voice dictation</description>
+      <language>en</language>
+      <license>MIT</license>
+      <author>Dictate</author>
+      <layout>us</layout>
+      <rank>0</rank>
+      <symbol>🎙</symbol>
+    </engine>
+  </engines>
+</component>

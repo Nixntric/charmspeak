@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+models/*
+!models/MODELS.sha256
+*.part

@@ -1,0 +1,2 @@
+# Let the active seat user read keyboards (hold-to-talk hotkey for Dictate)
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEYBOARD}=="1", TAG+="uaccess"
