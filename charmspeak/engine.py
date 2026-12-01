@@ -1,7 +1,7 @@
-"""IBus engine for Dictate.
+"""IBus engine for Charmspeak.
 
 A pass-through US keyboard engine that also accepts commands from the
-dictate daemon over a Unix socket:
+charmspeak daemon over a Unix socket:
 
     {"op": "preedit", "text": "..."}   show inline status text at the cursor
     {"op": "clear"}                    remove it
@@ -22,18 +22,18 @@ from gi.repository import GLib, GObject, IBus  # noqa: E402
 
 from . import styles  # noqa: E402
 
-SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dictate-ibus.sock")
+SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "charmspeak-ibus.sock")
 
 MODIFIER_KEYS = {IBus.KEY_Control_L, IBus.KEY_Control_R, IBus.KEY_Shift_L, IBus.KEY_Shift_R,
                  IBus.KEY_Alt_L, IBus.KEY_Alt_R, IBus.KEY_Super_L, IBus.KEY_Super_R,
                  IBus.KEY_Meta_L, IBus.KEY_Meta_R, IBus.KEY_ISO_Level3_Shift, IBus.KEY_Caps_Lock}
 
-focused = None          # the DictateEngine instance with focus, if any
+focused = None          # the CharmspeakEngine instance with focus, if any
 preedit_text = ""       # status text to show while dictating
 
 
 def log(*a):
-    print("[dictate-engine]", *a, file=sys.stderr, flush=True)
+    print("[charmspeak-engine]", *a, file=sys.stderr, flush=True)
 
 
 def _text(s):
@@ -60,8 +60,8 @@ def style_props():
     return props
 
 
-class DictateEngine(IBus.Engine):
-    __gtype_name__ = "DictateEngine"
+class CharmspeakEngine(IBus.Engine):
+    __gtype_name__ = "CharmspeakEngine"
 
     # Last character known to be before the cursor, for apps that don't report
     # surrounding text (terminals, many Electron apps). None = unknown.
@@ -273,17 +273,17 @@ def main():
     bus.connect("disconnected", lambda *_: loop.quit())
 
     factory = IBus.Factory.new(bus.get_connection())
-    factory.add_engine("dictate", GObject.type_from_name("DictateEngine"))
+    factory.add_engine("charmspeak", GObject.type_from_name("CharmspeakEngine"))
 
     if "--ibus" in sys.argv:
-        bus.request_name("org.freedesktop.IBus.Dictate", 0)
+        bus.request_name("org.freedesktop.IBus.Charmspeak", 0)
     else:  # manual run for testing
-        comp = IBus.Component(name="org.freedesktop.IBus.Dictate", description="Dictate",
-                              version="0.1", license="MIT", author="Dictate",
-                              homepage="", textdomain="dictate")
-        comp.add_engine(IBus.EngineDesc(name="dictate", longname="English (US) + Dictate",
-                                        description="Dictate", language="en", license="MIT",
-                                        author="Dictate", icon="", layout="us"))
+        comp = IBus.Component(name="org.freedesktop.IBus.Charmspeak", description="Charmspeak",
+                              version="0.1", license="MIT", author="Charmspeak",
+                              homepage="", textdomain="charmspeak")
+        comp.add_engine(IBus.EngineDesc(name="charmspeak", longname="English (US) + Charmspeak",
+                                        description="Charmspeak", language="en", license="MIT",
+                                        author="Charmspeak", icon="", layout="us"))
         bus.register_component(comp)
 
     serve()

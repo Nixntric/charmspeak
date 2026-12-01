@@ -1,5 +1,5 @@
 [Unit]
-Description=Dictate local voice typing daemon
+Description=Charmspeak local voice typing daemon
 After=graphical-session.target
 PartOf=graphical-session.target
 
@@ -7,8 +7,8 @@ PartOf=graphical-session.target
 ExecStart=@APP@/run.sh
 Restart=on-failure
 RestartSec=3
-StandardOutput=append:%h/.local/state/dictate.log
-StandardError=append:%h/.local/state/dictate.log
+StandardOutput=append:%h/.local/state/charmspeak.log
+StandardError=append:%h/.local/state/charmspeak.log
 
 [Install]
 WantedBy=graphical-session.target

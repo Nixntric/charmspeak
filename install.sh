@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dictate installer. Safe to re-run: every step skips work that's already done.
+# Charmspeak installer. Safe to re-run: every step skips work that's already done.
 #
 #   ./install.sh            build everything, download models, install, start
 #   ./install.sh --cpu      build without Vulkan (much slower; no GPU needed)
@@ -64,9 +64,15 @@ build() {  # build <dir> <target> <extra cmake args...>
     local dir="$1" target="$2"; shift 2
     local bin="vendor/$dir/build/bin/$target"
     local cache="vendor/$dir/build/CMakeCache.txt"
-    if [ -x "$bin" ] && grep -q "GGML_VULKAN:BOOL=$USE_VULKAN" "$cache" 2>/dev/null; then
+    if [ -x "$bin" ] && grep -q "GGML_VULKAN:BOOL=$USE_VULKAN" "$cache" 2>/dev/null \
+       && grep -qx "CMAKE_HOME_DIRECTORY:INTERNAL=$APP/vendor/$dir" "$cache"; then
         echo "$target already built."
         return
+    fi
+    # Built somewhere else (folder moved/renamed): cmake can't reuse that build dir.
+    if [ -f "$cache" ] && ! grep -qx "CMAKE_HOME_DIRECTORY:INTERNAL=$APP/vendor/$dir" "$cache"; then
+        echo "Build folder is from a different location; rebuilding from scratch."
+        rm -rf "vendor/$dir/build"
     fi
     cmake -S "vendor/$dir" -B "vendor/$dir/build" -DCMAKE_BUILD_TYPE=Release \
         -DGGML_VULKAN="$USE_VULKAN" -DGGML_NATIVE=ON "$@"
@@ -105,14 +111,20 @@ done
 # ------------------------------------------------------------------ system files
 bold "Installing IBus component and keyboard access rule (asks for your password)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-sed "s|@APP@|$APP|g" packaging/dictate.xml.in > "$TMP/dictate.xml"
-XML=/usr/share/ibus/component/dictate.xml
-RULE=/etc/udev/rules.d/70-dictate-keyboard-uaccess.rules
-if cmp -s "$TMP/dictate.xml" "$XML" && cmp -s packaging/70-dictate-keyboard-uaccess.rules "$RULE"; then
+sed "s|@APP@|$APP|g" packaging/charmspeak.xml.in > "$TMP/charmspeak.xml"
+XML=/usr/share/ibus/component/charmspeak.xml
+RULE=/etc/udev/rules.d/70-charmspeak-keyboard-uaccess.rules
+# Files from before the project was renamed from "dictate"
+LEGACY="/usr/share/ibus/component/dictate.xml /etc/udev/rules.d/70-dictate-keyboard-uaccess.rules"
+legacy_present=0
+for f in $LEGACY; do [ -e "$f" ] && legacy_present=1; done
+if cmp -s "$TMP/charmspeak.xml" "$XML" && cmp -s packaging/70-charmspeak-keyboard-uaccess.rules "$RULE" \
+   && [ "$legacy_present" = 0 ]; then
     echo "Already installed."
 else
-    pkexec sh -c "install -Dm644 '$TMP/dictate.xml' '$XML' &&
-                  install -Dm644 '$APP/packaging/70-dictate-keyboard-uaccess.rules' '$RULE' &&
+    pkexec sh -c "rm -f $LEGACY &&
+                  install -Dm644 '$TMP/charmspeak.xml' '$XML' &&
+                  install -Dm644 '$APP/packaging/70-charmspeak-keyboard-uaccess.rules' '$RULE' &&
                   udevadm control --reload &&
                   udevadm trigger --subsystem-match=input --action=change"
 fi
@@ -121,14 +133,14 @@ fi
 bold "systemd user service"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 mkdir -p "$UNIT_DIR" "${XDG_STATE_HOME:-$HOME/.local/state}"
-sed "s|@APP@|$APP|g" packaging/dictate.service.in > "$UNIT_DIR/dictate.service"
+sed "s|@APP@|$APP|g" packaging/charmspeak.service.in > "$UNIT_DIR/charmspeak.service"
 systemctl --user daemon-reload
 if [ "$START" = 1 ]; then
-    systemctl --user enable dictate.service
-    systemctl --user restart dictate.service
+    systemctl --user enable charmspeak.service
+    systemctl --user restart charmspeak.service
     echo "Started (first start loads the models; give it ~10–30 s)."
 else
-    echo "Installed but not started (systemctl --user enable --now dictate)."
+    echo "Installed but not started (systemctl --user enable --now charmspeak)."
 fi
 
 # ------------------------------------------------------------------ input source
@@ -141,25 +153,30 @@ import ast, subprocess
 key = ["org.gnome.desktop.input-sources", "sources"]
 cur = ast.literal_eval(subprocess.check_output(["gsettings", "get", *key], text=True)
                        .strip().removeprefix("@a(ss) "))
-if ("ibus", "dictate") not in cur:
-    subprocess.check_call(["gsettings", "set", *key, str([("ibus", "dictate")] + cur)])
-    print('Added "English (US) + Dictate" as your first input source.')
+if ("ibus", "dictate") in cur:  # pre-rename entry: swap it in place
+    cur = [("ibus", "charmspeak") if x == ("ibus", "dictate") else x for x in cur]
+    cur = list(dict.fromkeys(cur))
+    subprocess.check_call(["gsettings", "set", *key, str(cur)])
+    print('Replaced the old "Dictate" input source with "English (US) + Charmspeak".')
+elif ("ibus", "charmspeak") not in cur:
+    subprocess.check_call(["gsettings", "set", *key, str([("ibus", "charmspeak")] + cur)])
+    print('Added "English (US) + Charmspeak" as your first input source.')
 else:
     print("Already configured.")
 PY
     sleep 1
-    ibus engine dictate >/dev/null 2>&1 || true
+    ibus engine charmspeak >/dev/null 2>&1 || true
 else
-    echo 'Not GNOME: add "English (US) + Dictate" as an input source in your IBus preferences.'
+    echo 'Not GNOME: add "English (US) + Charmspeak" as an input source in your IBus preferences.'
 fi
 
 bold "Done"
 cat <<EOF
 Hold Right Ctrl, speak, release. Double-tap Right Ctrl for hands-free mode.
 
-  Config:  ~/.config/dictate/config.json   (created on first start)
-  Logs:    ~/.local/state/dictate*.log
-  Status:  systemctl --user status dictate
+  Config:  ~/.config/charmspeak/config.json   (created on first start)
+  Logs:    ~/.local/state/charmspeak*.log
+  Status:  systemctl --user status charmspeak
 
 If the hotkey does nothing, log out and back in once so the keyboard
 access rule applies to your session.

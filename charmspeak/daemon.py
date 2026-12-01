@@ -1,4 +1,4 @@
-"""Dictate daemon: hold-to-talk hotkey -> mic -> whisper -> LLM cleanup -> IBus engine.
+"""Charmspeak daemon: hold-to-talk hotkey -> mic -> whisper -> LLM cleanup -> IBus engine.
 
 Hotkey (default Right Ctrl):
   * hold >= min_hold_s and release      -> dictate what you said while holding
@@ -29,8 +29,8 @@ from evdev import ecodes
 from . import styles
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CONFIG_PATH = os.path.expanduser("~/.config/dictate/config.json")
-SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dictate-ibus.sock")
+CONFIG_PATH = os.path.expanduser("~/.config/charmspeak/config.json")
+SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "charmspeak-ibus.sock")
 RATE = 16000
 
 DEFAULTS = {
@@ -42,7 +42,7 @@ DEFAULTS = {
     "vulkan_device": 0,
     # Optional: a discrete GPU that runtime-suspends when idle can take ~1 s to wake.
     # Point this at its render node (e.g. "/dev/dri/by-path/pci-0000:03:00.0-render")
-    # and Dictate opens it on key-down so the GPU wakes while you talk.
+    # and Charmspeak opens it on key-down so the GPU wakes while you talk.
     "wake_gpu_path": "",
     "whisper_model": "models/ggml-large-v3-turbo-q5_0.bin",
     "llm_model": "models/qwen3-4b-instruct-2507-q4_k_m.gguf",
@@ -122,7 +122,7 @@ class Engine:
 
 
 def notify(summary, body=""):
-    subprocess.Popen(["notify-send", "-a", "Dictate", "-i", "audio-input-microphone", summary, body],
+    subprocess.Popen(["notify-send", "-a", "Charmspeak", "-i", "audio-input-microphone", summary, body],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -139,14 +139,14 @@ class Servers:
             [bin_w, "-m", os.path.join(APP, cfg["whisper_model"]),
              "--host", "127.0.0.1", "--port", str(cfg["whisper_port"]),
              "-l", cfg["language"], "-nt", "-t", "6"],
-            env=env, stdout=open(os.path.join(logdir, "dictate-whisper.log"), "w"),
+            env=env, stdout=open(os.path.join(logdir, "charmspeak-whisper.log"), "w"),
             stderr=subprocess.STDOUT))
         if cfg["cleanup"]:
             self.procs.append(subprocess.Popen(
                 [bin_l, "-m", os.path.join(APP, cfg["llm_model"]),
                  "--host", "127.0.0.1", "--port", str(cfg["llm_port"]),
                  "-ngl", "99", "-c", "4096", "-np", "1", "--no-webui"],
-                env=env, stdout=open(os.path.join(logdir, "dictate-llm.log"), "w"),
+                env=env, stdout=open(os.path.join(logdir, "charmspeak-llm.log"), "w"),
                 stderr=subprocess.STDOUT))
 
     def wait_ready(self, timeout=120):
@@ -314,7 +314,7 @@ class Recorder:
 
 
 # --------------------------------------------------------------------- main logic
-class Dictate:
+class Charmspeak:
     IDLE, HOLD, LOCKED = "idle", "hold", "locked"
 
     def __init__(self, cfg):
@@ -336,7 +336,7 @@ class Dictate:
             self.rec.start()
         except Exception as e:
             log("mic error:", e)
-            notify("Dictate: microphone error", str(e))
+            notify("Charmspeak: microphone error", str(e))
             self.state = self.IDLE
             return
         self.engine.send(op="preedit", text=f"{styles.MODES[styles.load_mode()][1]} Listening…")
@@ -397,7 +397,7 @@ class Dictate:
             except Exception as e:
                 log("error:", repr(e))
                 self.engine.send(op="clear")
-                notify("Dictate failed", str(e))
+                notify("Charmspeak failed", str(e))
             finally:
                 self.gpu.release()
 
@@ -432,7 +432,7 @@ class Dictate:
         if not r.get("ok"):
             # No focused text field: keep it on the clipboard instead of losing it.
             subprocess.run(["wl-copy", text])
-            notify("Dictate: no text field focused", "Copied to clipboard instead.")
+            notify("Charmspeak: no text field focused", "Copied to clipboard instead.")
 
 
 def keyboards(hotkey):
@@ -457,7 +457,7 @@ def main():
         servers.wait_ready()
         styles.load_cmudict()   # for scoring iambic candidates
         log("models ready")
-        app = Dictate(cfg)
+        app = Charmspeak(cfg)
         sel = selectors.DefaultSelector()
         known = set()
 

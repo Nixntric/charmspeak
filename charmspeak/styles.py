@@ -6,7 +6,21 @@ The engine saves the chosen style to MODE_PATH; the daemon reads it per dictatio
 import os
 import re
 
-MODE_PATH = os.path.expanduser("~/.config/dictate/mode")
+CONFIG_DIR = os.path.expanduser("~/.config/charmspeak")
+MODE_PATH = os.path.join(CONFIG_DIR, "mode")
+
+
+def migrate_config():
+    """One-time move of the pre-rename ~/.config/dictate folder."""
+    old = os.path.expanduser("~/.config/dictate")
+    if os.path.isdir(old) and not os.path.exists(CONFIG_DIR):
+        try:
+            os.replace(old, CONFIG_DIR)
+        except OSError:
+            pass
+
+
+migrate_config()  # both the daemon and the IBus engine import this module
 
 # key -> (menu label, top-bar symbol, status shown while the LLM works)
 MODES = {

@@ -1,2 +1,2 @@
-# Let the active seat user read keyboards (hold-to-talk hotkey for Dictate)
+# Let the active seat user read keyboards (hold-to-talk hotkey for Charmspeak)
 SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEYBOARD}=="1", TAG+="uaccess"

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Removes Dictate's service, IBus component, udev rule and input source.
-# Leaves this folder (code, builds, models) and ~/.config/dictate alone;
+# Removes Charmspeak's service, IBus component, udev rule and input source.
+# Leaves this folder (code, builds, models) and ~/.config/charmspeak alone;
 # delete those by hand if you want them gone too.
 set -uo pipefail
 
-UNIT="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/dictate.service"
-systemctl --user disable --now dictate.service 2>/dev/null
+UNIT="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/charmspeak.service"
+systemctl --user disable --now charmspeak.service 2>/dev/null
 rm -f "$UNIT"
 systemctl --user daemon-reload
 
@@ -15,7 +15,7 @@ import ast, subprocess
 key = ["org.gnome.desktop.input-sources", "sources"]
 cur = ast.literal_eval(subprocess.check_output(["gsettings", "get", *key], text=True)
                        .strip().removeprefix("@a(ss) "))
-new = [s for s in cur if s != ("ibus", "dictate")]
+new = [s for s in cur if s != ("ibus", "charmspeak")]
 if new != cur:
     if not new:
         new = [("xkb", "us")]
@@ -23,12 +23,12 @@ if new != cur:
 PY
 fi
 
-XML=/usr/share/ibus/component/dictate.xml
-RULE=/etc/udev/rules.d/70-dictate-keyboard-uaccess.rules
+XML=/usr/share/ibus/component/charmspeak.xml
+RULE=/etc/udev/rules.d/70-charmspeak-keyboard-uaccess.rules
 if [ -e "$XML" ] || [ -e "$RULE" ]; then
     echo "Removing system files (asks for your password)…"
     pkexec sh -c "rm -f '$XML' '$RULE' && udevadm control --reload"
 fi
 ibus write-cache >/dev/null 2>&1 || true
 ibus restart >/dev/null 2>&1 || true
-echo "Dictate uninstalled."
+echo "Charmspeak uninstalled."

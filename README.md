@@ -1,4 +1,4 @@
-# Dictate
+# Charmspeak
 
 Local, offline voice typing for Linux. Hold **Right Ctrl**, speak, let go, and
 cleaned-up text appears at your cursor in any app.
@@ -36,8 +36,8 @@ Typical latency on a mid-range GPU: ~0.7 s for transcription plus ~0.3 s for cle
 ## Install
 
 ```bash
-git clone --recurse-submodules --shallow-submodules https://github.com/Nixntric/dictate.git ~/Apps/dictate
-cd ~/Apps/dictate
+git clone --recurse-submodules --shallow-submodules https://github.com/Nixntric/charmspeak.git ~/Apps/charmspeak
+cd ~/Apps/charmspeak
 ./install.sh
 ```
 
@@ -49,11 +49,11 @@ The installer:
 3. Creates a Python venv and installs `requirements.txt`.
 4. Downloads both models from Hugging Face (pinned revisions, SHA-256 verified).
 5. Installs two system files (asks for your password once):
-   - `/usr/share/ibus/component/dictate.xml`: registers the input method.
-   - `/etc/udev/rules.d/70-dictate-keyboard-uaccess.rules`: lets your user read
+   - `/usr/share/ibus/component/charmspeak.xml`: registers the input method.
+   - `/etc/udev/rules.d/70-charmspeak-keyboard-uaccess.rules`: lets your user read
      keyboard events, so the hotkey works in every app.
-6. Installs and starts the `dictate` systemd user service.
-7. Adds **"English (US) + Dictate"** as your first GNOME input source.
+6. Installs and starts the `charmspeak` systemd user service.
+7. Adds **"English (US) + Charmspeak"** as your first GNOME input source.
    Your existing layouts stay; switch with Super+Space.
 
 Options: `./install.sh --cpu` (no Vulkan), `./install.sh --no-start`.
@@ -64,8 +64,8 @@ files. If you move it, run `./install.sh` again.
 
 ## Configuration
 
-`~/.config/dictate/config.json` is created on first start. Restart after
-editing: `systemctl --user restart dictate`.
+`~/.config/charmspeak/config.json` is created on first start. Restart after
+editing: `systemctl --user restart charmspeak`.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -83,7 +83,7 @@ editing: `systemctl --user restart dictate`.
 ### Hybrid-GPU laptops
 
 A discrete GPU that runtime-suspends when idle can take ~1 s to wake, which
-adds to every dictation. Set `wake_gpu_path` to its render node and Dictate
+adds to every dictation. Set `wake_gpu_path` to its render node and Charmspeak
 opens it the moment you press the hotkey, so the GPU wakes while you talk:
 
 ```bash
@@ -98,36 +98,36 @@ ls -l /dev/dri/by-path/   # pick the *-render entry for the discrete GPU
 ## How it works
 
 ```
- keyboard ──evdev──▶ dictate/daemon.py ──mic──▶ whisper-server ──▶ llama-server
+ keyboard ──evdev──▶ charmspeak/daemon.py ──mic──▶ whisper-server ──▶ llama-server
                           │  (venv)                (Vulkan)         (Vulkan)
                           │
-                          └──Unix socket──▶ dictate/engine.py ──IBus commit──▶ focused app
+                          └──Unix socket──▶ charmspeak/engine.py ──IBus commit──▶ focused app
                                              (IBus engine, system python3)
 ```
 
-- `dictate/daemon.py` watches the hotkey on every keyboard via evdev, records
+- `charmspeak/daemon.py` watches the hotkey on every keyboard via evdev, records
   16 kHz audio, and runs both model servers on localhost.
-- `dictate/engine.py` is the IBus engine. It behaves as a plain US layout and
+- `charmspeak/engine.py` is the IBus engine. It behaves as a plain US layout and
   commits the final text (and the inline status) to the focused field. It runs
   under the system `python3` because it needs the IBus GObject bindings.
-- `dictate/styles.py` holds the style prompts and the syllable/stress scorer
+- `charmspeak/styles.py` holds the style prompts and the syllable/stress scorer
   used to pick the best iambic candidate (CMU Pronouncing Dictionary).
 
 ## Troubleshooting
 
-- **Logs:** `~/.local/state/dictate.log` (daemon), `dictate-whisper.log`,
-  `dictate-llm.log`, `dictate-engine.log`.
-- **Hotkey does nothing:** check `dictate.log` for `keyboard: /dev/input/…`
+- **Logs:** `~/.local/state/charmspeak.log` (daemon), `charmspeak-whisper.log`,
+  `charmspeak-llm.log`, `charmspeak-engine.log`.
+- **Hotkey does nothing:** check `charmspeak.log` for `keyboard: /dev/input/…`
   lines. If there are none, log out and back in so the udev access rule
-  applies, and make sure "English (US) + Dictate" is the active input source
+  applies, and make sure "English (US) + Charmspeak" is the active input source
   (🎙 in the top bar).
 - **Text doesn't appear in Electron/Chromium apps:** apps running native
   Wayland need `--enable-wayland-ime` to receive input-method text. Under
   XWayland they work as-is.
 - **Out of GPU memory:** set `"cleanup": false`, or point `vulkan_device` at the GPU with more VRAM.
-- **After editing `engine.py`:** run `ibus restart`, then `ibus engine dictate`
+- **After editing `engine.py`:** run `ibus restart`, then `ibus engine charmspeak`
   (GNOME doesn't reselect it by itself; pressing Super+Space twice also works).
-- **Spacing:** Dictate uses the app's surrounding text when the app reports it
+- **Spacing:** Charmspeak uses the app's surrounding text when the app reports it
   (GTK apps). Elsewhere (e.g. terminals) it remembers the last key you typed
   and adds a leading space unless that key was whitespace or an opening
   bracket, so an empty terminal prompt may get one leading space.
@@ -147,11 +147,11 @@ rm -rf vendor/*/build     # only if the submodules changed
 ```
 
 This removes the service, the system files and the input source. The repo
-folder (with its models) and `~/.config/dictate` are left for you to delete.
+folder (with its models) and `~/.config/charmspeak` are left for you to delete.
 
 ## Credits & licences
 
-Dictate is MIT-licensed (see `LICENSE`). It builds on
+Charmspeak is MIT-licensed (see `LICENSE`). It builds on
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and
 [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), OpenAI's
 [Whisper](https://github.com/openai/whisper) large-v3-turbo weights (MIT), and
