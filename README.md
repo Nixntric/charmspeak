@@ -16,6 +16,12 @@ custom IBus input method.
 - Live status at the cursor: 🎙 Listening… → Transcribing… → Cleaning up…
 - Say **"new line"** / **"new paragraph"** for line breaks; say punctuation
   ("comma", "question mark") to insert it.
+- **Spoken prompts:** say **"hest"**, an instruction, then **"slake"** to talk to
+  the cleanup model directly. Nothing from "hest" to "slake" is typed; the
+  model follows the instruction instead. Handy for emojis, formatting, special
+  characters or unusual spellings. Without "slake", the prompt runs to the end.
+  *"See you then, hest put a sunglasses emoji here slake hope all is well"* →
+  "See you then 😎. Hope all is well."
 - **Styles** (click 🎙 in the top bar → *Dictation style*): Normal,
   Iambic pentameter 🪶, Shakespeare 🎭, or Pirate 🏴‍☠️. Just for fun.
 - If no text field is focused, the text is copied to the clipboard instead and

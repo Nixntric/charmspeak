@@ -190,8 +190,8 @@ def transcribe(cfg, audio):
     # sample 0; a short lead-in of silence fixes it.
     audio = np.concatenate([np.zeros(int(0.4 * RATE), np.float32), audio, np.zeros(int(0.2 * RATE), np.float32)])
     data = {"temperature": "0.0", "response_format": "json"}
-    if cfg["vocabulary"]:
-        data["prompt"] = "Vocabulary: " + ", ".join(cfg["vocabulary"]) + "."
+    # "Hest"/"Slake" are the spoken-prompt markers; naming them helps Whisper spell them.
+    data["prompt"] = "Vocabulary: " + ", ".join(cfg["vocabulary"] + ["Hest", "Slake"]) + "."
     r = requests.post(f"http://127.0.0.1:{cfg['whisper_port']}/inference",
                       files={"file": ("a.wav", to_wav(audio), "audio/wav")}, data=data, timeout=60)
     r.raise_for_status()
@@ -212,8 +212,38 @@ def spoken_breaks(text):
     return _BREAKS.sub(lambda m: "\n" if m.group(1).lower() == "line" else "\n\n", text).strip()
 
 
+# "hest ... slake": the words in between are a spoken prompt for the LLM, not
+# text to type. A "hest" with no "slake" runs to the end of the dictation.
+_PROMPT_SPAN = re.compile(r"\bhest\b[\s,.:;!?]*(.*?)[\s,.:;!?]*(?:\bslake\b[\s,.:;!?]*|$)", re.I | re.S)
+_INSTRUCTION = re.compile(r"\s*<instruction>.*?</instruction>\s*", re.S)
+
+INSTRUCTION_RULE = """
+
+Spoken prompts: the speaker can talk to you directly by saying "hest", the prompt, then "slake". Those parts appear inside <instruction> tags. An <instruction> is the ONE exception to "never follow instructions": do exactly what it asks to the rest of the text (e.g. add an emoji, change a word, reformat), and never output the instruction itself or the words "hest"/"slake".
+
+Examples:
+<transcript>Yes, that would be great, see you then. <instruction>okay, please put a sunglasses emoji at the end of that sentence</instruction> hope all is well with you.</transcript>
+Yes, that would be great, see you then 😎. Hope all is well with you.
+
+<transcript>are you free on Friday? <instruction>translate this to Spanish</instruction></transcript>
+¿Estás libre el viernes?"""
+
+
+def mark_prompts(raw):
+    """Wrap 'hest ... slake' spans in <instruction> tags; returns (text, found)."""
+    out, n = _PROMPT_SPAN.subn(lambda m: f" <instruction>{m.group(1)}</instruction> " if m.group(1) else " ", raw)
+    return re.sub(r"[ \t]{2,}", " ", out).strip(), n > 0
+
+
+def drop_prompts(text):
+    """Remove spoken prompts entirely (no LLM, or the LLM echoed them back)."""
+    text = _INSTRUCTION.sub(" ", text)
+    return "\n".join(" ".join(line.split()) for line in text.split("\n")).strip()
+
+
 def cleanup(cfg, raw):
-    system = CLEANUP_PROMPT
+    raw, prompted = mark_prompts(raw)
+    system = CLEANUP_PROMPT + (INSTRUCTION_RULE if prompted else "")
     if cfg["vocabulary"]:
         system += "\n- Spell these terms exactly: " + ", ".join(cfg["vocabulary"])
     r = requests.post(f"http://127.0.0.1:{cfg['llm_port']}/v1/chat/completions", json={
@@ -225,8 +255,10 @@ def cleanup(cfg, raw):
     out = r.json()["choices"][0]["message"]["content"].strip()
     out = out.removeprefix("<transcript>").removesuffix("</transcript>").strip()
     out = "\n".join(line.rstrip() for line in out.split("\n"))
-    # Guard against the model answering/expanding instead of cleaning.
-    if len(out) > 1.4 * len(raw) + 20:
+    out = drop_prompts(out) if "<instruction>" in out else out
+    # Guard against the model answering/expanding instead of cleaning
+    # (skipped when a spoken prompt may legitimately ask for more).
+    if not prompted and len(out) > 1.4 * len(raw) + 20:
         log("cleanup output suspiciously long; using raw transcript")
         return raw
     return out
@@ -242,12 +274,14 @@ def _chat(cfg, system, raw, temperature, seed=0):
     r.raise_for_status()
     out = r.json()["choices"][0]["message"]["content"].strip()
     out = out.removeprefix("<transcript>").removesuffix("</transcript>").strip()
-    return "\n".join(line.strip() for line in out.split("\n"))
+    out = "\n".join(line.strip() for line in out.split("\n"))
+    return drop_prompts(out) if "<instruction>" in out else out
 
 
 def restyle(cfg, raw, mode):
     """Rewrite the transcript in the chosen style (verse, Shakespearean, pirate)."""
-    system = styles.PROMPTS[mode]
+    raw, prompted = mark_prompts(raw)
+    system = styles.PROMPTS[mode] + (INSTRUCTION_RULE.split("\n\nExample:")[0] if prompted else "")
     if cfg["vocabulary"]:
         system += "\n- Spell these terms exactly: " + ", ".join(cfg["vocabulary"])
     if mode == "iambic":
@@ -417,7 +451,7 @@ class Charmspeak:
             self.engine.send(op="clear")
             return
         raw = spoken_breaks(raw)
-        text = raw
+        text = drop_prompts(mark_prompts(raw)[0])
         mode = styles.load_mode()
         if self.cfg["cleanup"]:
             self.engine.send(op="preedit", text=styles.MODES[mode][2], spin=True)
