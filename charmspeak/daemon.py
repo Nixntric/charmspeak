@@ -50,6 +50,9 @@ DEFAULTS = {
     "language": "en",
     # Names / jargon Whisper should spell right, e.g. ["Kubernetes", "PostgreSQL"]
     "vocabulary": [],
+    # Fixed corrections for words Whisper always mishears the same way, applied to the
+    # transcript (whole words, any case), e.g. {"clawed": "Claude"}
+    "replacements": {},
     "whisper_port": 8771,
     "llm_port": 8772,
 }
@@ -78,6 +81,7 @@ See you tomorrow."""
 
 
 def log(*a):
+    # Never log dictated text: the log is kept forever and anyone could read it.
     print(time.strftime("%H:%M:%S"), *a, flush=True)
 
 
@@ -201,6 +205,20 @@ def transcribe(cfg, audio):
 # Whisper's classic hallucinations on near-silence
 HALLUCINATIONS = {"", "you", "thank you.", "thanks for watching!", "thank you for watching.",
                   "[blank_audio]", "(silence)", "bye.", "."}
+
+
+def prompt_echo(cfg, raw):
+    """True if the transcript is only words from Whisper's vocabulary prompt: on
+    near-silence Whisper sometimes just repeats the prompt back."""
+    known = set(re.findall(r"[a-z0-9']+", " ".join(cfg["vocabulary"] + ["Vocabulary", "Hest", "Slake"]).lower()))
+    words = re.findall(r"[a-z0-9']+", raw.lower())
+    return bool(words) and all(w in known for w in words)
+
+
+def apply_replacements(cfg, text):
+    for wrong, right in cfg.get("replacements", {}).items():
+        text = re.sub(r"(?<!\w)" + re.escape(wrong) + r"(?!\w)", right, text, flags=re.I)
+    return text
 
 
 # Spoken "new line"/"new paragraph", but not "a new line of products" etc.
@@ -447,10 +465,14 @@ class Charmspeak:
         raw = transcribe(self.cfg, audio)
         t1 = time.monotonic()
         if raw.lower() in HALLUCINATIONS:
-            log(f"skip hallucination {raw!r}")
+            log("skip: likely hallucination")
             self.engine.send(op="clear")
             return
-        raw = spoken_breaks(raw)
+        if prompt_echo(self.cfg, raw):
+            log("skip: vocabulary echo")
+            self.engine.send(op="clear")
+            return
+        raw = spoken_breaks(apply_replacements(self.cfg, raw))
         text = drop_prompts(mark_prompts(raw)[0])
         mode = styles.load_mode()
         if self.cfg["cleanup"]:
@@ -458,8 +480,6 @@ class Charmspeak:
             text = restyle(self.cfg, raw, mode) if mode in styles.PROMPTS else cleanup(self.cfg, raw)
         t2 = time.monotonic()
         log(f"{dur:.1f}s audio | whisper {t1 - t0:.2f}s | llm {t2 - t1:.2f}s | {mode}")
-        log("raw:  ", raw)
-        log("final:", text)
         if not text:
             self.engine.send(op="clear")
             return

@@ -82,7 +82,8 @@ editing: `systemctl --user restart charmspeak`.
 | `wake_gpu_path` | `""` | See *Hybrid-GPU laptops* below |
 | `cleanup` | `true` | `false` skips the LLM: raw Whisper output, faster, less VRAM |
 | `language` | `"en"` | Whisper language code |
-| `vocabulary` | `[]` | Names and jargon to spell correctly, e.g. `["Kubernetes", "PostgreSQL"]` |
+| `vocabulary` | `[]` | Names and jargon to spell correctly, e.g. `["Kubernetes", "PostgreSQL"]`. Keep it short: Whisper treats it as a hint. |
+| `replacements` | `{}` | Fixed corrections for words Whisper always mishears the same way (whole words, any case), e.g. `{"clawed": "Claude"}` |
 | `whisper_model`, `llm_model` | files in `models/` | Paths relative to the repo, or absolute |
 | `whisper_port`, `llm_port` | `8771`, `8772` | Local ports for the two model servers |
 
@@ -122,7 +123,7 @@ ls -l /dev/dri/by-path/   # pick the *-render entry for the discrete GPU
 ## Troubleshooting
 
 - **Logs:** `~/.local/state/charmspeak.log` (daemon), `charmspeak-whisper.log`,
-  `charmspeak-llm.log`, `charmspeak-engine.log`.
+  `charmspeak-llm.log`, `charmspeak-engine.log`. They hold timings and errors only, never what you said.
 - **Hotkey does nothing:** check `charmspeak.log` for `keyboard: /dev/input/…`
   lines. If there are none, log out and back in so the udev access rule
   applies, and make sure "English (US) + Charmspeak" is the active input source
