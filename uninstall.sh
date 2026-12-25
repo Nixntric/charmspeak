@@ -23,6 +23,13 @@ if new != cur:
 PY
 fi
 
+EXT="charmspeak-toggle@nixntric"
+EXT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/$EXT"
+if [ -d "$EXT_DIR" ]; then
+    gnome-extensions disable "$EXT" 2>/dev/null
+    rm -rf "$EXT_DIR"
+fi
+
 XML=/usr/share/ibus/component/charmspeak.xml
 RULE=/etc/udev/rules.d/70-charmspeak-keyboard-uaccess.rules
 if [ -e "$XML" ] || [ -e "$RULE" ]; then

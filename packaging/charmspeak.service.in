@@ -4,6 +4,9 @@ After=graphical-session.target
 PartOf=graphical-session.target
 
 [Service]
+# "active" means the models are loaded, not just that the process exists.
+Type=notify
+TimeoutStartSec=150
 ExecStart=@APP@/run.sh
 Restart=on-failure
 RestartSec=3

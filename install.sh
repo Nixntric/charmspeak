@@ -170,6 +170,24 @@ else
     echo 'Not GNOME: add "English (US) + Charmspeak" as an input source in your IBus preferences.'
 fi
 
+# ------------------------------------------------------------------ top-bar button
+EXT="charmspeak-toggle@nixntric"
+if command -v gnome-shell >/dev/null; then
+    bold "Top-bar load/unload button"
+    EXT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/$EXT"
+    mkdir -p "$EXT_DIR"
+    cp "extension/$EXT"/* "$EXT_DIR/"
+    python3 - "$EXT" <<'PY'
+import ast, subprocess, sys
+key = ["org.gnome.shell", "enabled-extensions"]
+cur = ast.literal_eval(subprocess.check_output(["gsettings", "get", *key], text=True)
+                       .strip().removeprefix("@as "))
+if sys.argv[1] not in cur:
+    subprocess.check_call(["gsettings", "set", *key, str(cur + [sys.argv[1]])])
+PY
+    echo "Installed. A new or updated button appears after you log out and back in."
+fi
+
 bold "Done"
 cat <<EOF
 Hold Right Ctrl, speak, release. Double-tap Right Ctrl for hands-free mode.

@@ -125,6 +125,19 @@ class Engine:
             return {"ok": False, "error": "engine not reachable"}
 
 
+def tell_systemd(state):
+    """sd_notify: lets `systemctl` (and the top-bar button) see when loading is done."""
+    addr = os.environ.get("NOTIFY_SOCKET")
+    if not addr:
+        return
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.connect("\0" + addr[1:] if addr[0] == "@" else addr)
+            s.sendall(state.encode())
+    except OSError as e:
+        log("systemd notify failed:", e)
+
+
 def notify(summary, body=""):
     subprocess.Popen(["notify-send", "-a", "Charmspeak", "-i", "audio-input-microphone", summary, body],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -505,8 +518,9 @@ def keyboards(hotkey):
 
 def main():
     cfg = load_config()
-    servers = Servers(cfg)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    servers = Servers(cfg)
+    app = None
     try:
         log("loading models…")
         servers.wait_ready()
@@ -524,6 +538,7 @@ def main():
                     log("keyboard:", d.path, d.name)
 
         rescan()
+        tell_systemd("READY=1")
         last_scan = time.monotonic()
         while True:
             for key, _ in sel.select(timeout=2):
@@ -539,6 +554,8 @@ def main():
                 rescan()
                 last_scan = time.monotonic()
     finally:
+        if app:
+            app.engine.send(op="clear")   # don't leave "Listening…" at the cursor
         servers.stop()
 
 

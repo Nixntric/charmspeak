@@ -62,11 +62,27 @@ The installer:
 7. Adds **"English (US) + Charmspeak"** as your first GNOME input source.
    Your existing layouts stay; switch with Super+Space.
 
+8. On GNOME, adds a top-bar button that loads and unloads the models (log out
+   and back in once to see it).
+
 Options: `./install.sh --cpu` (no Vulkan), `./install.sh --no-start`.
 Re-running it is safe; finished steps are skipped.
 
 The repo can live anywhere; the installer writes its real path into the system
 files. If you move it, run `./install.sh` again.
+
+## Load/unload button
+
+The models stay in memory (about 3.5 GB) so dictation is quick. Click the
+microphone in the top bar to unload them, and again to load them:
+
+- microphone: loaded
+- three dots: loading (click to cancel)
+- crossed-out, dimmed microphone: unloaded; the hotkey does nothing
+
+It stops and starts the `charmspeak` service, so
+`systemctl --user stop charmspeak` does the same. Charmspeak loads again at the
+next login.
 
 ## Configuration
 
