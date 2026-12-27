@@ -1,7 +1,7 @@
 {
   "uuid": "charmspeak-toggle@nixntric",
   "name": "Charmspeak Load/Unload",
-  "description": "Top-bar button that loads Charmspeak's models or unloads them to free memory.",
+  "description": "Adds a switch to the input source menu that loads Charmspeak's models or unloads them to free memory.",
   "url": "https://github.com/Nixntric/charmspeak",
   "shell-version": ["46", "47", "48", "49", "50"],
   "version": 1

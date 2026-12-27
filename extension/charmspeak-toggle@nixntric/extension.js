@@ -1,67 +1,53 @@
-import Clutter from 'gi://Clutter';
-import GObject from 'gi://GObject';
-import St from 'gi://St';
-
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {CharmspeakService} from './service.js';
 
-// ActiveState -> [icon, opacity, accessible name]
-const LOOKS = {
-    active: ['audio-input-microphone-symbolic', 255, 'Charmspeak loaded. Click to unload'],
-    activating: ['content-loading-symbolic', 255, 'Charmspeak loading. Click to cancel'],
-    deactivating: ['content-loading-symbolic', 130, 'Charmspeak unloading'],
-};
-const UNLOADED = ['microphone-disabled-symbolic', 130, 'Charmspeak unloaded. Click to load'];
+const LABEL = 'Charmspeak loaded';
+const BUSY = {activating: 'Charmspeak loading…', deactivating: 'Charmspeak unloading…'};
 
-const Toggle = GObject.registerClass(
-class CharmspeakToggle extends PanelMenu.Button {
-    _init() {
-        super._init(0.5, 'Charmspeak', true);  // true: a plain button, no menu
-        this._icon = new St.Icon({style_class: 'system-status-icon'});
-        this.add_child(this._icon);
-        this._look('inactive');
-        this._service = new CharmspeakService(
-            state => this._look(state),
-            message => Main.notifyError('Charmspeak', message));
-    }
+// Where the switch belongs: on while loading too, so it can be flipped to cancel.
+const isOn = state => state === 'active' || state === 'activating';
 
-    _look(state) {
-        const [icon, opacity, name] = LOOKS[state] ?? UNLOADED;
-        this._icon.icon_name = icon;
-        this._icon.opacity = opacity;
-        this.accessible_name = name;
-    }
-
-    vfunc_event(event) {
-        const type = event.type();
-        const key = type === Clutter.EventType.KEY_PRESS &&
-            [Clutter.KEY_Return, Clutter.KEY_KP_Enter, Clutter.KEY_space].includes(event.get_key_symbol());
-        const click = type === Clutter.EventType.BUTTON_PRESS &&
-            event.get_button() === Clutter.BUTTON_PRIMARY;
-        if (key || click || type === Clutter.EventType.TOUCH_BEGIN) {
-            this._service.toggle();
-            return Clutter.EVENT_STOP;
-        }
-        return Clutter.EVENT_PROPAGATE;
-    }
-
-    destroy() {
-        this._service.destroy();
-        super.destroy();
-    }
-});
-
+// Adds a "Charmspeak loaded" switch to GNOME's input source menu, the one that
+// opens from Charmspeak's 🎙 in the top bar.
 export default class CharmspeakToggleExtension extends Extension {
     enable() {
-        this._button = new Toggle();
-        Main.panel.addToStatusArea(this.uuid, this._button);
+        const menu = Main.panel.statusArea.keyboard?.menu;
+        if (!menu)
+            return;
+        this._separator = new PopupMenu.PopupSeparatorMenuItem();
+        this._item = new PopupMenu.PopupSwitchMenuItem(LABEL, false);
+        // Also emitted when _show() moves the switch to match the service.
+        this._item.connect('toggled', (_item, on) => {
+            if (on !== isOn(this._service.state))
+                this._service.toggle();
+        });
+
+        // Below the input sources and the style menu, above "Show Keyboard Layout".
+        const at = menu._getMenuItems().indexOf(Main.panel.statusArea.keyboard._propSection);
+        menu.addMenuItem(this._separator, at < 0 ? undefined : at + 1);
+        menu.addMenuItem(this._item, at < 0 ? undefined : at + 2);
+
+        this._service = new CharmspeakService(
+            state => this._show(state),
+            message => {
+                this._show(this._service.state);  // undo the flipped switch
+                Main.notifyError('Charmspeak', message);
+            });
+    }
+
+    _show(state) {
+        // Not setStatus(): it hides the switch mid-animation, leaving the knob stuck.
+        this._item.setToggleState(isOn(state));
+        this._item.label.text = BUSY[state] ?? LABEL;
     }
 
     disable() {
-        this._button?.destroy();
-        this._button = null;
+        this._service?.destroy();
+        this._item?.destroy();
+        this._separator?.destroy();
+        this._service = this._item = this._separator = null;
     }
 }
