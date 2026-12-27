@@ -35,7 +35,14 @@ export class CharmspeakService {
 
     async _watch() {
         // Without Subscribe, systemd doesn't send unit change signals.
-        await this._call(MANAGER_PATH, MANAGER, 'Subscribe', null);
+        // The shell's bus connection stays subscribed after the lock screen
+        // disables the extension, so being subscribed already is fine.
+        try {
+            await this._call(MANAGER_PATH, MANAGER, 'Subscribe', null);
+        } catch (e) {
+            if (Gio.DBusError.get_remote_error(e) !== `${BUS}.AlreadySubscribed`)
+                throw e;
+        }
         const reply = await this._call(MANAGER_PATH, MANAGER, 'LoadUnit',
             new GLib.Variant('(s)', [UNIT]));
         if (this._cancel.is_cancelled())
