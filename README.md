@@ -98,7 +98,7 @@ editing: `systemctl --user restart charmspeak`.
 | `wake_gpu_path` | `""` | See *Hybrid-GPU laptops* below |
 | `cleanup` | `true` | `false` skips the LLM: raw Whisper output, faster, less VRAM |
 | `language` | `"en"` | Whisper language code |
-| `vocabulary` | `[]` | Names and jargon to spell correctly, e.g. `["Kubernetes", "PostgreSQL"]`. Keep it short: Whisper treats it as a hint. |
+| `vocabulary` | `[]` | Names and jargon to spell correctly, e.g. `["Kubernetes", "PostgreSQL"]`. Keep it short: Whisper treats it as a hint. Don't put a person's name (or anything that sounds like one) first: Whisper can mistake the first entry for something you said and type it, or a garbled version, before your sentence. |
 | `replacements` | `{}` | Fixed corrections for words Whisper always mishears the same way (whole words, any case), e.g. `{"clawed": "Claude"}` |
 | `whisper_model`, `llm_model` | files in `models/` | Paths relative to the repo, or absolute |
 | `whisper_port`, `llm_port` | `8771`, `8772` | Local ports for the two model servers |
